@@ -37,6 +37,12 @@ export class Ride {
     @ManyToOne(() => Driver, { nullable: true })
     driver: Driver | null;
 
+    @Column('decimal', { precision: 10, scale: 2 })
+    distanceKm: number;
+
+    @Column('decimal', { precision: 10, scale: 2 })
+    price: number;
+
     @CreateDateColumn()
     createdAt: Date;
 

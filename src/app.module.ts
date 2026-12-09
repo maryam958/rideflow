@@ -7,6 +7,7 @@ import { UserModule } from './modules/user/user.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { DriverModule } from './modules/driver/driver.module';
 import { VehicleModule } from './modules/vehicle/vehicle.module';
+import { RideModule } from './modules/ride/ride.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { VehicleModule } from './modules/vehicle/vehicle.module';
     AuthModule,
     DriverModule,
     VehicleModule,
+    RideModule,
   ],
   controllers: [AppController],
   providers: [AppService],
