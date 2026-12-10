@@ -34,7 +34,7 @@ export class RideController {
     return this.rideService.findAll();
   }
 
-  
+
   @Get('details/:id')
   @UseGuards(JwtAuthGuard,RolesGuard)
   @Roles(UserRole.RIDER)
@@ -49,6 +49,16 @@ export class RideController {
   @Roles(UserRole.DRIVER)
   findAvailableRides(@Request() req:{user:{sub:number}}) {
     return this.rideService.findAvailableRides(req.user.sub);
+  }
+
+  @Post('accept/:rideId')
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.DRIVER)
+  acceptRide(
+    @Param('rideId',ParseIntPipe) rideId: number,
+    @Request() req:{user:{sub:number}}
+  ){
+    return this.rideService.acceptRide(rideId, req.user.sub);
   }
 
   

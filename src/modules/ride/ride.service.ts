@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
 import { Ride, RideStatus } from './entities/ride.entity';
@@ -90,4 +90,58 @@ export class RideService {
       },
     });
   }
+
+
+
+  async acceptRide(rideId: number, userId: number) {
+  // 1. Find the driver
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+
+  // 2. Check if driver is online
+  if (!driver.isOnline) {
+    throw new ForbiddenException('You must be online to accept a ride');
+  }
+
+  // 3. Check if ride exists
+  const ride = await this.rideRepository.findOne({
+    where: { id: rideId },
+  });
+
+  if (!ride) {
+    throw new NotFoundException('Ride not found');
+  }
+
+  // 4. Accept the ride only if it is still available
+  const result = await this.rideRepository
+    .createQueryBuilder()
+    .update(Ride)
+    .set({
+      driver: { id: driver.id },
+      status: RideStatus.ACCEPTED,
+    })
+    .where('id = :rideId', { rideId })
+    .andWhere('status = :status', {
+      status: RideStatus.REQUESTED,
+    })
+    .andWhere('"driverId" IS NULL')
+    .execute();
+
+  if (result.affected === 0) {
+    throw new ConflictException('This ride is no longer available');
+  }
+
+  return this.rideRepository.findOne({
+    where: { id: rideId },
+  });
 }
+}
+
+
