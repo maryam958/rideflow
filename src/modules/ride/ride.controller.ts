@@ -34,7 +34,8 @@ export class RideController {
     return this.rideService.findAll();
   }
 
-  @Get(':id')
+  
+  @Get('details/:id')
   @UseGuards(JwtAuthGuard,RolesGuard)
   @Roles(UserRole.RIDER)
   findOne(
@@ -42,6 +43,17 @@ export class RideController {
     @Request() req:{user:{sub:number}}) {
     return this.rideService.findOne(id, req.user.sub);
   }
+
+  @Get('available')
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.DRIVER)
+  findAvailableRides(@Request() req:{user:{sub:number}}) {
+    return this.rideService.findAvailableRides(req.user.sub);
+  }
+
+  
+ 
+
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateRideDto: UpdateRideDto) {

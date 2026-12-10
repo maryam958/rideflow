@@ -1,22 +1,26 @@
-import { Injectable,NotFoundException  } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
-import { Ride } from './entities/ride.entity';
-import { Repository } from 'typeorm';
-import {InjectRepository} from '@nestjs/typeorm';
+import { Ride, RideStatus } from './entities/ride.entity';
+import { IsNull, Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { calculateDistanceKm } from './haversine';
+import { Driver } from '../driver/entities/driver.entity';
 
 @Injectable()
 export class RideService {
   constructor(
     @InjectRepository(Ride)
     private rideRepository: Repository<Ride>,
-    private config: ConfigService
+
+    @InjectRepository(Driver)
+    private driverRepository: Repository<Driver>,
+
+    private config: ConfigService,
   ) {}
 
-
-   async create(riderId: number, dto: CreateRideDto) {
+  async create(riderId: number, dto: CreateRideDto) {
     const distanceKm = calculateDistanceKm(
       dto.pickupLat,
       dto.pickupLng,
@@ -29,7 +33,7 @@ export class RideService {
 
     const ride = this.rideRepository.create({
       ...dto,
-      distanceKm:Math.round(distanceKm * 100) / 100,
+      distanceKm: Math.round(distanceKm * 100) / 100,
       price,
       rider: { id: riderId },
     });
@@ -42,16 +46,13 @@ export class RideService {
       where: { rider: { id: riderId } },
       order: { createdAt: 'DESC' },
     });
-
-
   }
-
 
   findAll() {
     return `This action returns all ride`;
   }
 
-  async findOne(id: number,riderId: number) {
+  async findOne(id: number, riderId: number) {
     const ride = await this.rideRepository.findOne({
       where: { id, rider: { id: riderId } },
     });
@@ -68,8 +69,25 @@ export class RideService {
   remove(id: number) {
     return `This action removes a #${id} ride`;
   }
-}
-function injectRepository(Ride: any): (target: typeof RideService, propertyKey: undefined, parameterIndex: 0) => void {
-  throw new Error('Function not implemented.');
-}
 
+  async findAvailableRides(userId: number) {
+    const driver = await this.driverRepository.findOne({
+      where: {
+        user: { id: userId },
+      },
+    });
+
+    if (!driver) {
+      throw new NotFoundException(`Driver with ID ${userId} not found`);
+    }
+    if (!driver.isOnline) {
+      throw new NotFoundException('You must be online to view available rides');
+    }
+    return this.rideRepository.find({
+      where: {
+        status: RideStatus.REQUESTED,
+        driver: IsNull(),
+      },
+    });
+  }
+}
