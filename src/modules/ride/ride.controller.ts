@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards,Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards,Request,ParseIntPipe  } from '@nestjs/common';
 import { RideService } from './ride.service';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
@@ -21,6 +21,12 @@ export class RideController {
   }
 
 
+  @Get('my-rides')
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.RIDER)
+  findMyRides(@Request() req:{user:{sub:number}}) {
+    return this.rideService.findMyRides(req.user.sub);
+  }
 
 
   @Get()
@@ -29,8 +35,12 @@ export class RideController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.rideService.findOne(+id);
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.RIDER)
+  findOne(
+    @Param('id',ParseIntPipe) id: number,
+    @Request() req:{user:{sub:number}}) {
+    return this.rideService.findOne(id, req.user.sub);
   }
 
   @Patch(':id')

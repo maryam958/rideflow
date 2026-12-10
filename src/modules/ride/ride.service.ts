@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable,NotFoundException  } from '@nestjs/common';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
 import { Ride } from './entities/ride.entity';
@@ -37,13 +37,28 @@ export class RideService {
     return this.rideRepository.save(ride);
   }
 
+  async findMyRides(riderId: number) {
+    return this.rideRepository.find({
+      where: { rider: { id: riderId } },
+      order: { createdAt: 'DESC' },
+    });
+
+
+  }
+
 
   findAll() {
     return `This action returns all ride`;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} ride`;
+  async findOne(id: number,riderId: number) {
+    const ride = await this.rideRepository.findOne({
+      where: { id, rider: { id: riderId } },
+    });
+    if (!ride) {
+      throw new NotFoundException(`Ride with ID ${id} not found`);
+    }
+    return ride;
   }
 
   update(id: number, updateRideDto: UpdateRideDto) {
