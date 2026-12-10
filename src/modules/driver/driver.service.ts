@@ -1,10 +1,11 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable ,NotFoundException} from '@nestjs/common';
 import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Driver } from './entities/driver.entity';
 import { User, UserRole } from '../user/entities/user.entity';
+import { UpdateDriverStatusDto } from './dto/update-driver-status.dto';
 
 @Injectable()
 export class DriverService {
@@ -36,6 +37,19 @@ export class DriverService {
     await this.userRepository.update(userId,{role:UserRole.DRIVER});
     return saved;
     // return this.driverRepository.save(driver);
+  }
+  
+
+  async updateStatus(userId: number, dto: UpdateDriverStatusDto) {
+    const driver = await this.driverRepository.findOne({
+      where: {
+        user: { id: userId } },
+    });
+    if (!driver) {
+      throw new NotFoundException(`Driver with ID ${userId} not found`);
+    }
+    driver.isOnline = dto.isOnline;
+    return this.driverRepository.save(driver);
   }
 
   findAll() {

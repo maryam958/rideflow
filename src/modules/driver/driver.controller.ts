@@ -3,6 +3,10 @@ import { DriverService } from './driver.service';
 import { CreateDriverDto } from './dto/create-driver.dto';
 import { UpdateDriverDto } from './dto/update-driver.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { UserRole } from '../user/entities/user.entity';
+import { Roles } from '../auth/roles.decorator';
+import { UpdateDriverStatusDto } from './dto/update-driver-status.dto';
 
 @Controller('driver')
 export class DriverController {
@@ -14,6 +18,16 @@ export class DriverController {
     @Request() req:{user: {sub:number}},
     @Body() dto: CreateDriverDto) {
     return this.driverService.create(req.user.sub, dto);
+  }
+
+  @Patch('me/status')
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.DRIVER)
+  updateStatus(
+    @Request() req:{user: {sub:number}},
+    @Body() dto: UpdateDriverStatusDto
+  ){
+    return this.driverService.updateStatus(req.user.sub, dto);
   }
 
 
