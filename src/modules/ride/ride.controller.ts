@@ -101,8 +101,15 @@ export class RideController {
     return this.rideService.releaseRide(id, req.user.sub);
   }
 
+  @Get('my-active-ride')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
+  getMyActiveRide(
+    @Request() req: { user: { sub: number } }) {
+    return this.rideService.getMyActiveRide(req.user.sub);
+  
  
-
+    }
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateRideDto: UpdateRideDto) {

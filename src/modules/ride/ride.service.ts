@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
 import { Ride, RideStatus } from './entities/ride.entity';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { calculateDistanceKm } from './haversine';
@@ -71,76 +71,112 @@ export class RideService {
   }
 
   async findAvailableRides(userId: number) {
-    const driver = await this.driverRepository.findOne({
-      where: {
-        user: { id: userId },
-      },
-    });
-
-    if (!driver) {
-      throw new NotFoundException(`Driver with ID ${userId} not found`);
-    }
-    if (!driver.isOnline) {
-      throw new NotFoundException('You must be online to view available rides');
-    }
-    return this.rideRepository.find({
-      where: {
-        status: RideStatus.REQUESTED,
-        driver: IsNull(),
-      },
-    });
-  }
-
-
-
-  async acceptRide(rideId: number, userId: number) {
   // 1. Find the driver
   const driver = await this.driverRepository.findOne({
-    where: {
-      user: { id: userId },
-    },
+    where: { user: { id: userId } },
   });
 
   if (!driver) {
     throw new NotFoundException('Driver not found');
   }
 
-  // 2. Check if driver is online
   if (!driver.isOnline) {
-    throw new ForbiddenException('You must be online to accept a ride');
+    throw new ConflictException('You are offline');
   }
 
-  // 3. Check if ride exists
-  const ride = await this.rideRepository.findOne({
-    where: { id: rideId },
-  });
-
-  if (!ride) {
-    throw new NotFoundException('Ride not found');
-  }
-
-  // 4. Accept the ride only if it is still available
-  const result = await this.rideRepository
-    .createQueryBuilder()
-    .update(Ride)
-    .set({
+  // 2. Check if driver has an active ride
+  const activeRide = await this.rideRepository.findOne({
+    where: {
       driver: { id: driver.id },
-      status: RideStatus.ACCEPTED,
-    })
-    .where('id = :rideId', { rideId })
-    .andWhere('status = :status', {
-      status: RideStatus.REQUESTED,
-    })
-    .andWhere('"driverId" IS NULL')
-    .execute();
+      status: In([
+        RideStatus.ACCEPTED,
+        RideStatus.ONGOING,
+      ]),
+    },
+  });
 
-  if (result.affected === 0) {
-    throw new ConflictException('This ride is no longer available');
+  // 3. If driver has an active ride, return empty array
+  if (activeRide) {
+    return [];
   }
 
-  return this.rideRepository.findOne({
-    where: { id: rideId },
+  // 4. Return available rides
+  return this.rideRepository.find({
+    where: {
+      status: RideStatus.REQUESTED,
+      driver: IsNull(),
+    },
+    order: {
+      createdAt: 'DESC',
+    },
   });
+}
+ async acceptRide(rideId: number, userId: number) {
+  return this.rideRepository.manager.transaction(
+    async (manager) => {
+
+      // 1. Find and lock the driver
+      const driver = await manager
+        .getRepository(Driver)
+        .findOne({
+          where: { user: { id: userId } },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+      if (!driver) {
+        throw new NotFoundException('Driver not found');
+      }
+
+      if (!driver.isOnline) {
+        throw new ConflictException('You are offline');
+      }
+
+      // 2. Check for active rides
+      const activeRide = await manager
+        .getRepository(Ride)
+        .findOne({
+          where: {
+            driver: { id: driver.id },
+            status: In([
+              RideStatus.ACCEPTED,
+              RideStatus.ONGOING,
+            ]),
+          },
+        });
+
+      if (activeRide) {
+        throw new ConflictException(
+          'You already have an active ride',
+        );
+      }
+
+      // 3. Accept the ride
+      const result = await manager
+        .getRepository(Ride)
+        .createQueryBuilder()
+        .update(Ride)
+        .set({
+          driver: { id: driver.id },
+          status: RideStatus.ACCEPTED,
+        })
+        .where('id = :rideId', { rideId })
+        .andWhere('status = :status', {
+          status: RideStatus.REQUESTED,
+        })
+        .andWhere('"driverId" IS NULL')
+        .execute();
+
+      if (result.affected === 0) {
+        throw new ConflictException(
+          'This ride is no longer available',
+        );
+      }
+
+      return manager.getRepository(Ride).findOne({
+        where: { id: rideId },
+      });
+    },
+  );
 }
 
 async startRide(rideId: number, userId: number) {
@@ -303,6 +339,35 @@ async releaseRide(rideId: number, userId: number) {
   return this.rideRepository.findOne({
     where: { id: rideId },
   });
+}
+
+async getMyActiveRide(userId: number) {
+  // 1. Find the driver
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+
+  // 2. Find the driver's active ride
+  const ride = await this.rideRepository.findOne({
+    where: {
+      driver: { id: driver.id },
+      status: In([
+        RideStatus.ACCEPTED,
+        RideStatus.ONGOING,
+      ]),
+    },
+    order: {
+      createdAt: 'DESC',
+    },
+  });
+
+  return ride;
 }
 }
 
