@@ -223,6 +223,87 @@ async completeRide(rideId: number, userId: number) {
   });
 }
 
+
+async cancelRide(rideId: number, userId: number) {
+
+  // 1. Find the ride that belongs to this rider
+  const ride = await this.rideRepository.findOne({
+    where: {
+      id: rideId,
+      rider: { id: userId },
+    },
+  });
+
+  if (!ride) {
+    throw new NotFoundException('Ride not found');
+  }
+
+  // 2. Cancel the ride only if it is REQUESTED or ACCEPTED
+  const result = await this.rideRepository
+    .createQueryBuilder()
+    .update(Ride)
+    .set({
+      status: RideStatus.CANCELLED,
+      driver: null,
+    })
+    .where('id = :rideId', { rideId })
+    .andWhere('"riderId" = :userId', { userId })
+    .andWhere('status IN (:...statuses)', {
+      statuses: [
+        RideStatus.REQUESTED,
+        RideStatus.ACCEPTED,
+      ],
+    })
+    .execute();
+
+  // 3. Check if the ride was updated
+  if (result.affected === 0) {
+    throw new ConflictException(
+      'Ride cannot be cancelled',
+    );
+  }
+
+  // 4. Return the updated ride
+  return this.rideRepository.findOne({
+    where: { id: rideId },
+  });
+}
+
+async releaseRide(rideId: number, userId: number) {
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+
+  const result = await this.rideRepository
+    .createQueryBuilder()
+    .update(Ride)
+    .set({
+      status: RideStatus.REQUESTED,
+      driver: null,
+    })
+    .where('id = :rideId', { rideId })
+    .andWhere('"driverId" = :driverId', {
+      driverId: driver.id,
+    })
+    .andWhere('status = :status', {
+      status: RideStatus.ACCEPTED,
+    })
+    .execute();
+
+  if (result.affected === 0) {
+    throw new ConflictException('Ride cannot be cancelled');
+  }
+
+  return this.rideRepository.findOne({
+    where: { id: rideId },
+  });
+}
 }
 
 

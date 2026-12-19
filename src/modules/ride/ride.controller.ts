@@ -81,6 +81,26 @@ export class RideController {
     return this.rideService.completeRide(id, req.user.sub);
   }
 
+  @Patch('cancel/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.RIDER)
+  cancelRide(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user: { sub: number } },
+  ) {
+    return this.rideService.cancelRide(id, req.user.sub);
+  }
+
+  @Patch('releaseRide/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
+  releaseRide(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user: { sub: number } },
+  ) {
+    return this.rideService.releaseRide(id, req.user.sub);
+  }
+
  
 
 
