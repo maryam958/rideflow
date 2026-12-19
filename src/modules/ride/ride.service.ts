@@ -142,6 +142,87 @@ export class RideService {
     where: { id: rideId },
   });
 }
+
+async startRide(rideId: number, userId: number) {
+  // 1. Find the driver
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+
+  // 2. Start the ride only if it belongs to this driver
+  // and its status is ACCEPTED
+  const result = await this.rideRepository
+    .createQueryBuilder()
+    .update(Ride)
+    .set({
+      status: RideStatus.ONGOING,
+    })
+    .where('id = :rideId', { rideId })
+    .andWhere('"driverId" = :driverId', {
+      driverId: driver.id,
+    })
+    .andWhere('status = :status', {
+      status: RideStatus.ACCEPTED,
+    })
+    .execute();
+
+  if (result.affected === 0) {
+    throw new ConflictException(
+      'Ride cannot be started. Check its status or driver assignment.',
+    );
+  }
+
+  return this.rideRepository.findOne({
+    where: { id: rideId },
+  });
+}
+async completeRide(rideId: number, userId: number) {
+  // 1. Find the driver
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+
+  // 2. Update the ride
+  const result = await this.rideRepository
+    .createQueryBuilder()
+    .update(Ride)
+    .set({
+      status: RideStatus.COMPLETED,
+    })
+    .where('id = :rideId', { rideId })
+    .andWhere('"driverId" = :driverId', {
+      driverId: driver.id,
+    })
+    .andWhere('status = :status', {
+      status: RideStatus.ONGOING,
+    })
+    .execute();
+
+  // 3. Check if the ride was updated
+  if (result.affected === 0) {
+    throw new ConflictException(
+      'Ride cannot be completed. Check its status or driver assignment.',
+    );
+  }
+
+  // 4. Return the updated ride
+  return this.rideRepository.findOne({
+    where: { id: rideId },
+  });
+}
+
 }
 
 

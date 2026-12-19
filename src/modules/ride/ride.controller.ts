@@ -61,7 +61,26 @@ export class RideController {
     return this.rideService.acceptRide(rideId, req.user.sub);
   }
 
+  @Patch('start/:rideId')
+  @UseGuards(JwtAuthGuard,RolesGuard)
+  @Roles(UserRole.DRIVER)
+  startRide(
+    @Param('rideId',ParseIntPipe) rideId: number,
+    @Request() req:{user:{sub:number}}
+  ){
+    return this.rideService.startRide(rideId, req.user.sub);
+  }
   
+  @Patch('complete/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
+  completeRide(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: { user: { sub: number } },
+  ) {
+    return this.rideService.completeRide(id, req.user.sub);
+  }
+
  
 
 
