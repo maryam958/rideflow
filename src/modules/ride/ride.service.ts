@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
 import { Ride, RideStatus } from './entities/ride.entity';
@@ -369,6 +369,44 @@ async getMyActiveRide(userId: number) {
 
   return ride;
 }
+async findDriverRides(userId: number,status?: RideStatus,page=1,limit=10) {
+  const driver = await this.driverRepository.findOne({
+    where: {
+      user: { id: userId },
+    },
+  });
+
+  if (!driver) {
+    throw new NotFoundException('Driver not found');
+  }
+  if(page<1){
+    throw new BadRequestException('Page number must be greater than 0');
+  }
+  if(limit<1 || limit>50){
+    throw new BadRequestException('Limit must be greater than 0');
+  }
+
+ const [rides, total] = await this.rideRepository.findAndCount({
+  where: {
+    driver: { id: driver.id },
+    ...(status && { status }),
+  },
+  order: {
+    createdAt: 'DESC',
+  },
+  skip: (page - 1) * limit,
+  take: limit,
+});
+
+return {
+  data: rides,
+  total,
+  page,
+  limit,
+  totalPages: Math.ceil(total / limit),
+};
+}
+
 }
 
 

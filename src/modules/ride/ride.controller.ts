@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards,Request,ParseIntPipe  } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards,Request,ParseIntPipe, Query, ParseEnumPipe, DefaultValuePipe  } from '@nestjs/common';
 import { RideService } from './ride.service';
 import { CreateRideDto } from './dto/create-ride.dto';
 import { UpdateRideDto } from './dto/update-ride.dto';
@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/roles.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { UserRole } from '../user/entities/user.entity';
+import { RideStatus } from './entities/ride.entity';
+import { queryObjects } from 'v8';
 
 @Controller('ride')
 export class RideController {
@@ -107,9 +109,26 @@ export class RideController {
   getMyActiveRide(
     @Request() req: { user: { sub: number } }) {
     return this.rideService.getMyActiveRide(req.user.sub);
-  
- 
     }
+
+  @Get('driver/my-rides')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.DRIVER)
+  findDriverRides(
+    @Request() req: { user: { sub: number } },
+    @Query('status', new ParseEnumPipe(RideStatus, { optional: true }))
+    status?: RideStatus,
+    @Query('page',new DefaultValuePipe(1),new ParseIntPipe({
+      errorHttpStatusCode: 400,
+    })) 
+    page?: number,
+    @Query('limit',new DefaultValuePipe(10),new ParseIntPipe({
+      errorHttpStatusCode: 400,
+    })) 
+    limit?: number,)
+ {
+    return this.rideService.findDriverRides(req.user.sub,status,page,limit);
+  }
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() updateRideDto: UpdateRideDto) {
