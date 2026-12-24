@@ -4,9 +4,10 @@ import { DriverController } from './driver.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Driver } from './entities/driver.entity';
 import { User } from '../user/entities/user.entity';
+import { Ride } from '../ride/entities/ride.entity';
 
 @Module({
-  imports:[TypeOrmModule.forFeature([Driver, User])],
+  imports:[TypeOrmModule.forFeature([Driver, User,Ride])],
   controllers: [DriverController],
   providers: [DriverService],
 })
