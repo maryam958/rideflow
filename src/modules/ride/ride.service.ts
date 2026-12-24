@@ -41,12 +41,34 @@ export class RideService {
     return this.rideRepository.save(ride);
   }
 
-  async findMyRides(riderId: number) {
-    return this.rideRepository.find({
-      where: { rider: { id: riderId } },
-      order: { createdAt: 'DESC' },
-    });
-  }
+  async findMyRides(riderId: number,status?: RideStatus,page=1,limit=10) {
+    if (page < 1) {
+      throw new BadRequestException('Page must be greater than 0');
+    }
+
+    if (limit < 1 || limit > 50) {
+      throw new BadRequestException('Limit must be between 1 and 50');
+    }
+    const [rides, total] = await this.rideRepository.findAndCount({
+    where: {
+      rider: { id: riderId },
+      ...(status && { status }),
+    },
+    order: {
+      createdAt: 'DESC',
+    },
+    skip: (page - 1) * limit,
+    take: limit,
+  });
+
+  return {
+    data: rides,
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+  };
+    }
 
   findAll() {
     return `This action returns all ride`;

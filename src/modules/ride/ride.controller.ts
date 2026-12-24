@@ -26,8 +26,19 @@ export class RideController {
   @Get('my-rides')
   @UseGuards(JwtAuthGuard,RolesGuard)
   @Roles(UserRole.RIDER)
-  findMyRides(@Request() req:{user:{sub:number}}) {
-    return this.rideService.findMyRides(req.user.sub);
+  findMyRides(@Request() req:{user:{sub:number}},
+  @Query('status', new ParseEnumPipe(RideStatus, { optional: true }))
+  status?: RideStatus,
+  @Query('page',new DefaultValuePipe(1),new ParseIntPipe({
+    errorHttpStatusCode: 400,
+  })) 
+  page?: number,
+  @Query('limit',new DefaultValuePipe(10),new ParseIntPipe({
+    errorHttpStatusCode: 400,
+  })) 
+  limit?: number,)
+ {
+    return this.rideService.findMyRides(req.user.sub,status,page,limit);
   }
 
 
